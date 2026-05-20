@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Row duplicator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS 라이브러리 추가 - 실제 엑셀 다운로드를 가능하게 함 -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 flex flex-col">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="bg-indigo-600 text-white p-2 rounded-lg shadow-md">
+                    <i class="fa-solid fa-file-excel text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900 tracking-tight">Row duplicator</h1>
+                    <p class="text-xs text-slate-500">입력된 정보를 원하는 수량만큼 복제하여 무손실 엑셀 파일로 추출합니다.</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button type="button" id="loadSampleBtn" class="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 border border-indigo-200 rounded-md hover:bg-indigo-100 transition-colors">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> 예시 데이터 채우기
+                </button>
+                <button type="button" id="resetAllBtn" class="px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-100 rounded-md hover:bg-rose-100 transition-colors">
+                    <i class="fa-solid fa-trash-can mr-1"></i> 전체 초기화
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 레이아웃 -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col lg:flex-row gap-8">
+        
+        <!-- 왼쪽 영역: 입력 폼 및 대기 목록 -->
+        <div class="w-full lg:w-5/12 flex flex-col gap-6">
+            <!-- 입력 카드 -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <h2 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+                    <span class="w-1.5 h-5 bg-indigo-600 rounded-full"></span>
+                    데이터 신규 입력
+                </h2>
+                
+                <form id="inputForm" class="space-y-4">
+                    <!-- 아이디 입력 -->
+                    <div>
+                        <label for="idInput" class="block text-sm font-medium text-slate-700 mb-1">
+                            아이디 <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                <i class="fa-solid fa-id-badge"></i>
+                            </div>
+                            <input type="text" id="idInput" required placeholder="숫자로 구성된 아이디 입력 (예: 004581)" 
+                                class="pl-10 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all">
+                        </div>
+                        <p class="mt-1 text-xs text-slate-400">앞자리가 0으로 시작해도 텍스트 형식으로 온전히 유지됩니다.</p>
+                    </div>
+
+                    <!-- 고객명 입력 -->
+                    <div>
+                        <label for="nameInput" class="block text-sm font-medium text-slate-700 mb-1">
+                            고객명 <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                <i class="fa-solid fa-user"></i>
+                            </div>
+                            <input type="text" id="nameInput" required placeholder="고객명 입력 (예: 홍길동)" 
+                                class="pl-10 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all">
+                        </div>
+                    </div>
+
+                    <!-- 전화번호 입력 -->
+                    <div>
+                        <label for="phoneInput" class="block text-sm font-medium text-slate-700 mb-1">
+                            전화번호 <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                <i class="fa-solid fa-phone"></i>
+                            </div>
+                            <input type="text" id="phoneInput" required placeholder="전화번호 입력 (예: 010-1234-5678)" 
+                                class="pl-10 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-900 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all">
+                        </div>
+                        <p class="mt-1 text-xs text-slate-400">하이픈(-)을 포함하여 입력해도 저장 시 자동으로 제거됩니다.</p>
+                    </div>
+
+                    <!-- 추가 버튼 -->
+                    <button type="submit" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg text-sm shadow-md transition-all duration-150">
+                        <i class="fa-solid fa-plus"></i> 복사 대기 목록에 추가
+                    </button>
+                </form>
+            </div>
+
+            <!-- 대기 목록 카드 -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex-grow flex flex-col min-h-[350px]">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <span class="w-1.5 h-5 bg-amber-500 rounded-full"></span>
+                        복사 대기 목록 (<span id="sourceCount">0</span>건)
+                    </h2>
+                    <button type="button" id="clearSourceBtn" disabled class="text-xs text-slate-400 hover:text-rose-600 font-semibold disabled:opacity-50 disabled:pointer-events-none transition-colors">
+                        비우기
+                    </button>
+                </div>
+
+                <!-- 일괄 변경 컨트롤러 -->
+                <div id="bulkControlPanel" class="mb-3 p-3 bg-slate-50 border border-slate-200 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+                    <span class="text-slate-600 font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-list-check text-indigo-500"></i>
+                        선택 항목 복사 수 일괄 변경
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="bulkCountInput" min="1" max="1000" value="5" 
+                            class="w-16 px-2 py-1 border border-slate-300 rounded text-center font-bold text-slate-700 focus:outline-none focus:border-indigo-500">
+                        <button type="button" id="applyBulkBtn" 
+                            class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded shadow-sm hover:shadow transition-all">
+                            일괄 반영
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 테이블 영역 -->
+                <div class="flex-grow overflow-y-auto border border-slate-100 rounded-lg max-h-[300px]">
+                    <table class="w-full text-sm text-left text-slate-600">
+                        <thead class="text-xs text-slate-700 uppercase bg-slate-50 sticky top-0 border-b border-slate-100 z-10">
+                            <tr>
+                                <th class="px-2 py-3 text-center w-10">
+                                    <input type="checkbox" id="selectAllPending" class="rounded text-indigo-600 focus:ring-indigo-500">
+                                </th>
+                                <th class="px-3 py-3 font-semibold">아이디</th>
+                                <th class="px-3 py-3 font-semibold">고객명</th>
+                                <th class="px-3 py-3 font-semibold">전화번호</th>
+                                <th class="px-3 py-3 font-semibold text-center w-24">복사수</th>
+                                <th class="px-3 py-3 text-center w-12"><i class="fa-solid fa-trash-can"></i></th>
+                            </tr>
+                        </thead>
+                        <tbody id="sourceTableBody">
+                            <tr>
+                                <td colspan="6" class="px-4 py-12 text-center text-slate-400 text-xs">
+                                    <i class="fa-solid fa-folder-open text-2xl mb-2 text-slate-300 block"></i>
+                                    대기 중인 데이터가 없습니다.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 복제 실행 버튼 -->
+                <div class="mt-4 pt-4 border-t border-slate-100">
+                    <button id="generateBtn" disabled class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-slate-200 text-slate-400 font-bold rounded-lg text-sm cursor-not-allowed transition-all">
+                        <i class="fa-solid fa-gears"></i> 지정된 수만큼 복사 실행하기
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 오른쪽 영역: 결과 미리보기 및 파일 저장 -->
+        <div class="w-full lg:w-7/12 flex flex-col">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col h-full min-h-[500px]">
+                
+                <!-- 결과 헤더 및 컨트롤러 -->
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <span class="w-1.5 h-5 bg-emerald-500 rounded-full"></span>
+                            복제 결과 테이블 프리뷰
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-1">최종 생성 데이터 수: <span id="resultCount" class="font-bold text-indigo-600">0</span>개 행</p>
+                    </div>
+                    
+                    <!-- 파일 다운로드 및 복사 버튼 -->
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <button id="downloadExcelRealBtn" disabled class="flex-grow sm:flex-grow-0 flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                            <i class="fa-solid fa-file-excel"></i> 엑셀 파일 다운로드
+                        </button>
+                        <button id="copyExcelBtn" disabled class="flex-grow sm:flex-grow-0 flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                            <i class="fa-solid fa-copy"></i> 화면 데이터 복사
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 엑셀 데이터 무손실 알림 배너 -->
+                <div class="mb-4 bg-emerald-50 border border-emerald-100 text-emerald-900 p-3 rounded-lg text-xs flex items-start gap-2.5">
+                    <i class="fa-solid fa-shield-halved text-emerald-600 mt-0.5 text-sm"></i>
+                    <div>
+                        <strong>안전한 포맷 유지 안내:</strong> 엑셀 파일 다운로드 버튼 클릭 시 생성되는 문서에는 아이디와 전화번호 열이 텍스트 데이터 형식을 가지고 저장됩니다. 파일 수령 후 별도의 조작 없이도 앞의 0이 정상적으로 화면에 표현됩니다.
+                    </div>
+                </div>
+
+                <!-- 실시간 검색 인터페이스 -->
+                <div class="mb-3 relative">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </div>
+                    <input type="text" id="resultSearch" placeholder="결과 필터링 (고객명, 아이디, 전화번호 검색)"
+                        class="pl-8 pr-3 py-1.5 block w-full rounded-lg border border-slate-200 text-slate-800 text-xs focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-100 transition-all">
+                </div>
+
+                <!-- 결과 데이터 스크롤 테이블 -->
+                <div class="flex-grow overflow-auto border border-slate-100 rounded-lg max-h-[480px] min-h-[250px] relative">
+                    <table class="w-full text-sm text-left text-slate-600">
+                        <thead class="text-xs text-slate-700 bg-slate-50 sticky top-0 border-b border-slate-100 z-10">
+                            <tr>
+                                <th class="px-4 py-3.5 font-bold text-center w-16">순번</th>
+                                <th class="px-4 py-3.5 font-bold">아이디</th>
+                                <th class="px-4 py-3.5 font-bold">고객명</th>
+                                <th class="px-4 py-3.5 font-bold">전화번호</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultTableBody">
+                            <tr>
+                                <td colspan="4" class="px-4 py-24 text-center text-slate-400 text-sm">
+                                    <div class="flex flex-col items-center justify-center">
+                                        <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-3">
+                                            <i class="fa-solid fa-table-list text-2xl text-slate-300"></i>
+                                        </div>
+                                        <p class="font-semibold text-slate-500">결과 데이터가 비어 있습니다.</p>
+                                        <p class="text-xs text-slate-400 mt-1">대기 목록을 추가하고 좌측 하단 버튼을 클릭해 행을 생성하세요.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 결과 하단 상태 표시바 -->
+                <div class="mt-4 pt-3 border-t border-slate-100 flex justify-between items-center text-xs text-slate-400">
+                    <span>* 대량의 생성 행 리스트도 무리 없이 처리 가능합니다.</span>
+                    <span id="renderedRowsText">0 / 0 행 표시 중</span>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- 하단 라이선스 -->
+    <footer class="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-400">
+        <p>© 2026 스마트 데이터 행 복사 시스템 - 오교수 맞춤형 무손실 파일 익스포터.</p>
+    </footer>
+
+    <!-- 알림용 토스트 팝업 -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-12 opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-3 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl border border-slate-800">
+        <span id="toastIcon" class="text-emerald-400 text-lg"><i class="fa-solid fa-circle-check"></i></span>
+        <span id="toastMessage" class="text-sm font-medium">성공적으로 처리되었습니다.</span>
+    </div>
+
+    <!-- 스크립트 핵심 로직 구현 -->
+    <script>
+        // 전역 상태 변수
+        let sourceList = [];
+        let resultList = [];
+        let filteredResultList = [];
+
+        // 화면 로딩 제어 및 안전한 초기화 실행 로직
+        function initSystem() {
+            // 초기 화면 렌더링
+            updateSourceTable();
+            updateResultTable();
+
+            // 상단 헤더 제어 버튼
+            document.getElementById('loadSampleBtn').addEventListener('click', loadSampleData);
+            document.getElementById('resetAllBtn').addEventListener('click', resetAll);
+
+            // 신규 입력 등록 폼 제출
+            document.getElementById('inputForm').addEventListener('submit', addSourceItem);
+
+            // 일괄 제어판 변경 버튼
+            document.getElementById('applyBulkBtn').addEventListener('click', applyBulkCount);
+
+            // 대기 목록 선택용 마스터 체크박스
+            document.getElementById('selectAllPending').addEventListener('change', function() {
+                toggleSelectAllPending(this.checked);
+            });
+
+            // 결과 보관용 테이블 및 제어 필터 바인딩
+            document.getElementById('downloadExcelRealBtn').addEventListener('click', downloadRealExcel);
+            document.getElementById('copyExcelBtn').addEventListener('click', copyToClipboard);
+            document.getElementById('resultSearch').addEventListener('input', filterResults);
+
+            // 비우기 버튼
+            document.getElementById('clearSourceBtn').addEventListener('click', clearSourceList);
+
+            // 대기 목록 테이블 내부 데이터 동적 이벤트 바인딩 (이벤트 위임)
+            const sourceTableBody = document.getElementById('sourceTableBody');
+            
+            // 1. 대기 목록 체크박스 및 복사수 수치 직접 변경 핸들러
+            sourceTableBody.addEventListener('change', function(e) {
+                const target = e.target;
+                const row = target.closest('tr');
+                if (!row) return;
+
+                const index = parseInt(row.dataset.index);
+                if (isNaN(index)) return;
+
+                if (target.classList.contains('pending-checkbox')) {
+                    sourceList[index].selected = target.checked;
+                    const allChecked = sourceList.length > 0 && sourceList.every(item => item.selected);
+                    document.getElementById('selectAllPending').checked = allChecked;
+                } else if (target.classList.contains('pending-count-input')) {
+                    const val = parseInt(target.value) || 1;
+                    sourceList[index].count = Math.max(1, Math.min(1000, val));
+                }
+            });
+
+            // 2. 대기 목록 행 별개 삭제 버튼 클릭 핸들러
+            sourceTableBody.addEventListener('click', function(e) {
+                const deleteBtn = e.target.closest('.delete-source-btn');
+                if (!deleteBtn) return;
+
+                const row = deleteBtn.closest('tr');
+                if (!row) return;
+
+                const index = parseInt(row.dataset.index);
+                if (isNaN(index)) return;
+
+                removeSourceItem(index);
+            });
+
+            // 복제 실행 버튼 바인딩
+            document.getElementById('generateBtn').addEventListener('click', generateRows);
+        }
+
+        // 브라우저 로드 타이밍 문제 완벽 보완 규칙 적용
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initSystem);
+        } else {
+            initSystem();
+        }
+
+        // 토스트 팝업 표시 기능
+        function showToast(message, isSuccess = true) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMsg.innerText = message;
+            if (isSuccess) {
+                toastIcon.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+                toastIcon.className = 'text-emerald-400 text-lg';
+            } else {
+                toastIcon.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i>';
+                toastIcon.className = 'text-rose-400 text-lg';
+            }
+
+            toast.classList.remove('translate-y-12', 'opacity-0', 'pointer-events-none');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-12', 'opacity-0', 'pointer-events-none');
+            }, 3000);
+        }
+
+        // 대기 목록에 새로운 한 행 추가
+        function addSourceItem(event) {
+            event.preventDefault();
+            
+            const idInput = document.getElementById('idInput');
+            const nameInput = document.getElementById('nameInput');
+            const phoneInput = document.getElementById('phoneInput');
+
+            const idVal = idInput.value.trim();
+            const nameVal = nameInput.value.trim();
+            // 전화번호 입력 값에서 하이픈 기호를 정규식을 사용하여 모두 제거
+            const phoneVal = phoneInput.value.trim().replace(/-/g, '');
+
+            if (!idVal || !nameVal || !phoneVal) {
+                showToast("모든 항목을 알맞게 입력해 주세요.", false);
+                return;
+            }
+
+            // 배열 추가 저장 (기본값 복사수 5회로 등록하며, 기본 선택 상태를 true로 설정)
+            sourceList.push({
+                id: idVal,
+                name: nameVal,
+                phone: phoneVal,
+                count: 5,
+                selected: true
+            });
+
+            // 인터페이스 새로고침
+            updateSourceTable();
+            showToast(`"${nameVal}" 데이터가 등록되었습니다.`);
+
+            // 인풋 클리어
+            idInput.value = '';
+            nameInput.value = '';
+            phoneInput.value = '';
+            idInput.focus();
+        }
+
+        // 전체 대기 항목 체크박스 선택/해제 토글
+        function toggleSelectAllPending(checked) {
+            sourceList.forEach(item => {
+                item.selected = checked;
+            });
+            updateSourceTable();
+        }
+
+        // 선택 항목 복사 수 일괄 적용
+        function applyBulkCount() {
+            const bulkInput = document.getElementById('bulkCountInput');
+            const bulkVal = parseInt(bulkInput.value) || 1;
+            const targetVal = Math.max(1, Math.min(1000, bulkVal));
+
+            const selectedItems = sourceList.filter(item => item.selected);
+            if (selectedItems.length === 0) {
+                showToast("일괄 변경할 항목을 체크박스로 선택해 주세요.", false);
+                return;
+            }
+
+            sourceList.forEach(item => {
+                if (item.selected) {
+                    item.count = targetVal;
+                }
+            });
+
+            updateSourceTable();
+            showToast(`선택된 ${selectedItems.length}개 항목의 복사 수가 ${targetVal}으로 변경되었습니다.`);
+        }
+
+        // 특정 행 제거
+        function removeSourceItem(index) {
+            if (index >= 0 && index < sourceList.length) {
+                const name = sourceList[index].name;
+                sourceList.splice(index, 1);
+                updateSourceTable();
+                showToast(`"${name}" 데이터가 삭제되었습니다.`);
+            }
+        }
+
+        // 전체 비우기
+        function clearSourceList() {
+            if (sourceList.length === 0) return;
+            sourceList = [];
+            updateSourceTable();
+            showToast("복사 대기 리스트를 삭제했습니다.");
+        }
+
+        // 예시용 데이터 적용 함수
+        function loadSampleData() {
+            sourceList = [
+                { id: "001245", name: "김민준", phone: "01012345678", count: 12, selected: true },
+                { id: "000582", name: "이서연", phone: "01056781234", count: 8, selected: true },
+                { id: "009120", name: "박지성", phone: "01099887766", count: 15, selected: true }
+            ];
+            updateSourceTable();
+            showToast("예시용 샘플 행 리스트가 추가되었습니다.");
+        }
+
+        // 왼쪽 대기 목록 렌더링 업데이트
+        function updateSourceTable() {
+            const tableBody = document.getElementById('sourceTableBody');
+            const countSpan = document.getElementById('sourceCount');
+            const generateBtn = document.getElementById('generateBtn');
+            const clearSourceBtn = document.getElementById('clearSourceBtn');
+
+            countSpan.innerText = sourceList.length;
+
+            if (sourceList.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-4 py-12 text-center text-slate-400 text-xs">
+                            <i class="fa-solid fa-folder-open text-2xl mb-2 text-slate-300 block"></i>
+                            대기 중인 데이터가 없습니다.
+                        </td>
+                    </tr>
+                `;
+                generateBtn.disabled = true;
+                generateBtn.className = "w-full flex items-center justify-center gap-2 px-4 py-3 bg-slate-100 text-slate-400 font-bold rounded-lg text-sm cursor-not-allowed transition-all";
+                clearSourceBtn.disabled = true;
+                
+                const masterCheckbox = document.getElementById('selectAllPending');
+                if (masterCheckbox) masterCheckbox.checked = false;
+                return;
+            }
+
+            generateBtn.disabled = false;
+            generateBtn.className = "w-full flex items-center justify-center gap-2 px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-sm shadow-md cursor-pointer hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:translate-y-0";
+            clearSourceBtn.disabled = false;
+
+            // 마스터 체크박스 체크 여부 판단
+            const allChecked = sourceList.length > 0 && sourceList.every(item => item.selected);
+            const masterCheckbox = document.getElementById('selectAllPending');
+            if (masterCheckbox) masterCheckbox.checked = allChecked;
+
+            tableBody.innerHTML = '';
+            sourceList.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-slate-100 hover:bg-slate-50 transition-colors";
+                tr.dataset.index = index; // 이벤트 위임을 위한 데이터셋 지정
+                tr.innerHTML = `
+                    <td class="px-2 py-3 text-center">
+                        <input type="checkbox" class="pending-checkbox rounded text-indigo-600 focus:ring-indigo-500" ${item.selected ? 'checked' : ''}>
+                    </td>
+                    <td class="px-3 py-3 font-mono text-xs font-semibold text-slate-700 select-all">${escapeHtml(item.id)}</td>
+                    <td class="px-3 py-3 text-slate-900">${escapeHtml(item.name)}</td>
+                    <td class="px-3 py-3 font-mono text-xs text-slate-600 select-all">${escapeHtml(item.phone)}</td>
+                    <td class="px-3 py-3 text-center">
+                        <input type="number" min="1" max="1000" value="${item.count}" class="pending-count-input w-16 px-1.5 py-1 border border-slate-200 rounded text-center text-xs font-bold text-indigo-600 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-100">
+                    </td>
+                    <td class="px-3 py-3 text-center">
+                        <button type="button" class="delete-source-btn text-slate-400 hover:text-rose-600 p-1 rounded transition-colors">
+                            <i class="fa-solid fa-trash-can text-sm pointer-events-none"></i>
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        // 복제 작업 메인 실행부
+        function generateRows() {
+            if (sourceList.length === 0) {
+                showToast("복제 대상 데이터가 부족합니다.", false);
+                return;
+            }
+
+            resultList = [];
+            let currentSequence = 1;
+
+            sourceList.forEach(item => {
+                for (let i = 0; i < item.count; i++) {
+                    resultList.push({
+                        seq: currentSequence++,
+                        id: item.id,
+                        name: item.name,
+                        phone: item.phone
+                    });
+                }
+            });
+
+            filteredResultList = [...resultList];
+            document.getElementById('resultSearch').value = '';
+
+            updateResultTable();
+            showToast(`성공적으로 ${resultList.length}개의 행이 생성 완료되었습니다.`);
+        }
+
+        // 결과 검색 필터링 동작
+        function filterResults() {
+            const query = document.getElementById('resultSearch').value.trim().toLowerCase();
+            
+            if (!query) {
+                filteredResultList = [...resultList];
+            } else {
+                filteredResultList = resultList.filter(item => {
+                    return item.id.toLowerCase().includes(query) ||
+                           item.name.toLowerCase().includes(query) ||
+                           item.phone.toLowerCase().includes(query) ||
+                           item.seq.toString().includes(query);
+                });
+            }
+            updateResultTable(true);
+        }
+
+        // 결과 목록 화면 드로잉
+        function updateResultTable(isFiltering = false) {
+            const resultBody = document.getElementById('resultTableBody');
+            const totalCountSpan = document.getElementById('resultCount');
+            const renderedText = document.getElementById('renderedRowsText');
+            const copyExcelBtn = document.getElementById('copyExcelBtn');
+            const downloadExcelRealBtn = document.getElementById('downloadExcelRealBtn');
+
+            totalCountSpan.innerText = resultList.length;
+            renderedText.innerText = `${filteredResultList.length} / ${resultList.length} 행 표시 중`;
+
+            if (resultList.length === 0) {
+                resultBody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="px-4 py-24 text-center text-slate-400 text-sm">
+                            <div class="flex flex-col items-center justify-center">
+                                <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-3">
+                                    <i class="fa-solid fa-table-list text-2xl text-slate-300"></i>
+                                </div>
+                                <p class="font-semibold text-slate-500">결과 데이터가 비어 있습니다.</p>
+                                <p class="text-xs text-slate-400 mt-1">대기 목록을 추가하고 좌측 하단 버튼을 클릭해 행을 생성하세요.</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                copyExcelBtn.disabled = true;
+                downloadExcelRealBtn.disabled = true;
+                return;
+            }
+
+            copyExcelBtn.disabled = false;
+            downloadExcelRealBtn.disabled = false;
+
+            if (filteredResultList.length === 0) {
+                resultBody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="px-4 py-12 text-center text-slate-400 text-xs">
+                            <i class="fa-solid fa-magnifying-glass text-xl mb-1 text-slate-300 block"></i>
+                            검색 조건과 맞지 않습니다.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            resultBody.innerHTML = '';
+            filteredResultList.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-slate-100 hover:bg-indigo-50/40 transition-colors duration-100";
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-semibold text-slate-400 text-center font-mono text-xs">${item.seq}</td>
+                    <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-700 select-all">${escapeHtml(item.id)}</td>
+                    <td class="px-4 py-3 text-slate-900 font-medium">${escapeHtml(item.name)}</td>
+                    <td class="px-4 py-3 font-mono text-xs text-slate-600 select-all">${escapeHtml(item.phone)}</td>
+                `;
+                resultBody.appendChild(tr);
+            });
+        }
+
+        // 진짜 엑셀 파일 다운로드 실행 (SheetJS API 응용)
+        function downloadRealExcel() {
+            if (resultList.length === 0) return;
+
+            try {
+                // 1단계: 헤더 배열 선언 (고객명, 전화번호 명칭 반영)
+                const aoaData = [
+                    ["순번", "아이디", "고객명", "전화번호"]
+                ];
+
+                // 2단계: 결과 데이터 추가
+                resultList.forEach(item => {
+                    aoaData.push([item.seq, item.id, item.name, item.phone]);
+                });
+
+                // 3단계: 워크시트 객체 생성
+                const worksheet = XLSX.utils.aoa_to_sheet(aoaData);
+
+                // 4단계: 아이디 열과 전화번호 열의 셀 속성을 강제로 String 형태로 세팅하여 앞자리 '0' 유실 방지
+                const range = XLSX.utils.decode_range(worksheet['!ref']);
+                for (let rowIdx = range.s.r + 1; rowIdx <= range.e.r; ++rowIdx) {
+                    // 아이디 열 (열 인덱스 1 = B열)
+                    const idCellRef = XLSX.utils.encode_cell({r: rowIdx, c: 1});
+                    if (worksheet[idCellRef]) {
+                        worksheet[idCellRef].t = 's'; // 's'는 텍스트 속성
+                    }
+                    
+                    // 전화번호 열 (열 인덱스 3 = D열)
+                    const phoneCellRef = XLSX.utils.encode_cell({r: rowIdx, c: 3});
+                    if (worksheet[phoneCellRef]) {
+                        worksheet[phoneCellRef].t = 's'; // 's'는 텍스트 속성
+                    }
+                }
+
+                // 5단계: 워크북 최종 조립 및 다운로드 파일 내보내기
+                const workbook = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(workbook, worksheet, "복제리스트");
+                
+                // 파일명 지정 규칙 반영
+                // 1) 결과에 포함된 유니크 고객명 추출하여 콤마로 연결
+                const uniqueNames = [...new Set(resultList.map(item => item.name))];
+                const namesStr = uniqueNames.join(', ');
+                
+                // 2) 일괄 반영할 때 기입한 숫자 가져오기
+                const bulkCount = document.getElementById('bulkCountInput').value || '5';
+                
+                // 3) 연도4자리월2자리일2자리 날짜 포맷
+                const dateObj = new Date();
+                const fileSuffix = dateObj.getFullYear() + String(dateObj.getMonth() + 1).padStart(2, '0') + String(dateObj.getDate()).padStart(2, '0');
+                
+                // 4) 최종 파일명 조립 (예: 홍, 길_10_20260520.xlsx)
+                const fileName = `${namesStr}_${bulkCount}_${fileSuffix}.xlsx`;
+                
+                XLSX.writeFile(workbook, fileName);
+                showToast("진짜 엑셀 문서 다운로드가 개시되었습니다.");
+            } catch (err) {
+                console.error(err);
+                showToast("엑셀 파일 추출 과정에서 오류가 발생했습니다.", false);
+            }
+        }
+
+        // 클립보드에 탭 구분형 텍스트 복사 (엑셀 빠른 간편 붙여넣기 대응)
+        function copyToClipboard() {
+            if (resultList.length === 0) return;
+
+            let clipboardContent = "순번\t아이디\t고객명\t전화번호\n";
+            resultList.forEach(item => {
+                clipboardContent += `${item.seq}\t${item.id}\t${item.name}\t${item.phone}\n`;
+            });
+
+            const textarea = document.createElement('textarea');
+            textarea.value = clipboardContent;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            document.body.appendChild(textarea);
+            textarea.select();
+
+            try {
+                const isCopied = document.execCommand('copy');
+                if (isCopied) {
+                    showToast("리스트가 클립보드로 전송되었습니다.");
+                } else {
+                    showToast("복사 처리에 실패했습니다.", false);
+                }
+            } catch (err) {
+                showToast("브라우저 권한에 의해 클립보드 접근이 제한되었습니다.", false);
+            }
+
+            document.body.removeChild(textarea);
+        }
+
+        // 전체 화면 리셋 함수
+        function resetAll() {
+            sourceList = [];
+            resultList = [];
+            filteredResultList = [];
+            
+            document.getElementById('idInput').value = '';
+            document.getElementById('nameInput').value = '';
+            document.getElementById('phoneInput').value = '';
+            document.getElementById('bulkCountInput').value = '5';
+            document.getElementById('resultSearch').value = '';
+
+            updateSourceTable();
+            updateResultTable();
+            showToast("시스템이 깨끗하게 초기화되었습니다.");
+        }
+
+        // 특수문자 이스케이프 함수
+        function escapeHtml(text) {
+            if (!text) return '';
+            const characters = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.toString().replace(/[&<>"']/g, function(char) { return characters[char]; });
+        }
+    </script>
+</body>
+</html>
